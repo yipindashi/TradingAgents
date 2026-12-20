@@ -13,6 +13,7 @@ on:
       - tsconfig.build.json
       - src/**
       - scripts/**
+      - web/**
   workflow_dispatch:
 
 permissions:
@@ -39,11 +40,30 @@ jobs:
           TIME_TAG="$(date -u +%Y%m%d-%H%M)"
           IMAGE_SHA="$IMAGE:$SHA_TAG"
           docker build --pull -t "$IMAGE_SHA" .
-          docker run --rm "$IMAGE_SHA" --version
-          docker tag "$IMAGE_SHA" "$IMAGE:$TIME_TAG"
-          docker tag "$IMAGE_SHA" "$IMAGE:latest"
           echo "IMAGE_SHA=$IMAGE_SHA" >> "$GITHUB_ENV"
           echo "TIME_TAG=$TIME_TAG" >> "$GITHUB_ENV"
+
+      - name: Smoke test image
+        run: |
+          docker run --rm --entrypoint tradingagents "$IMAGE_SHA" --version
+          NAME="ta-smoke-${GITHUB_SHA::12}"
+          docker rm -f "$NAME" >/dev/null 2>&1 || true
+          docker run -d --name "$NAME" "$IMAGE_SHA" >/dev/null
+          ok=0
+          for i in $(seq 1 30); do
+            if docker exec "$NAME" node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" >/dev/null 2>&1; then
+              ok=1
+              break
+            fi
+            sleep 1
+          done
+          docker rm -f "$NAME" >/dev/null 2>&1 || true
+          if [ "$ok" != "1" ]; then
+            echo "web console health check failed"
+            exit 1
+          fi
+          docker tag "$IMAGE_SHA" "$IMAGE:$TIME_TAG"
+          docker tag "$IMAGE_SHA" "$IMAGE:latest"
 
       - name: Push to Harbor
         env:
