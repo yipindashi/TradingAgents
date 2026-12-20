@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>TradingAgents 研究台</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231f6feb'/%3E%3Cpath d='M14 42l11-14 9 8 16-20' stroke='%23fff' stroke-width='6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div id="app">
+      <aside class="sidebar">
+        <div class="brand">
+          <span class="brand-mark"></span>
+          <div>
+            <div class="brand-name">TradingAgents</div>
+            <div class="brand-sub">研究台</div>
+          </div>
+        </div>
+        <button id="new-chat" class="btn btn-primary btn-block" type="button">新对话</button>
+        <div class="side-label">对话记录</div>
+        <nav id="conv-list" class="conv-list" aria-label="对话记录"></nav>
+        <div class="side-foot">
+          <div id="side-config" class="side-config"></div>
+          <button id="btn-logout" class="btn btn-ghost btn-small" type="button" hidden>退出登录</button>
+        </div>
+      </aside>
+
+      <main class="main">
+        <header class="topbar">
+          <div class="topbar-title">
+            <h1 id="conv-title" title="双击可重命名">TradingAgents 研究台</h1>
+            <div id="conv-sub" class="conv-sub"></div>
+          </div>
+          <div class="topbar-actions">
+            <span id="stream-badge" class="stream-badge" hidden></span>
+            <button id="btn-refresh" class="btn btn-ghost" type="button" title="重新加载当前对话与列表">刷新</button>
+            <button id="btn-export" class="btn btn-ghost" type="button" title="把当前对话导出为 Markdown 文件">导出 Markdown</button>
+            <button id="btn-print" class="btn btn-ghost" type="button" title="打印当前对话或另存为 PDF">打印 / PDF</button>
+            <button id="btn-theme" class="btn btn-ghost" type="button" title="切换浅色 / 深色主题">主题</button>
+          </div>
+        </header>
+
+        <div id="chat-scroll" class="chat-scroll">
+          <div id="empty-state" class="empty-state" hidden>
+            <div class="empty-card">
+              <div class="empty-mark"></div>
+              <h2>用自然语言做一次完整的投研</h2>
+              <p>
+                输入一个研究问题，TradingAgents 会规划研究步骤、调用数据与计算工具、按需分派
+                Equity / Macro / Quant / Risk 等子 Agent，并把每一步实时展示在这里。
+              </p>
+              <ul class="empty-points">
+                <li>实时过程：研究计划、子 Agent 状态、工具调用与结果预览、模型思考流</li>
+                <li>可信来源：回答中的每个引用编号都可点开对应来源</li>
+                <li>持续对话：同一对话内可追问，会话自动接续上下文</li>
+                <li>记录留存：历史对话保存在服务端数据卷，可导出 Markdown 或打印为 PDF</li>
+              </ul>
+              <div id="empty-notice" class="empty-notice" hidden></div>
+            </div>
+          </div>
+          <div id="turns" class="turns"></div>
+        </div>
+
+        <footer class="composer">
+          <div id="suggestions" class="suggestions"></div>
+          <div class="input-row">
+            <textarea
+              id="input"
+              rows="1"
+              placeholder="问点什么，例如：用 full-analysis 技能分析一下 NVDA 的最新情况"
+              autocomplete="off"
+            ></textarea>
+            <button id="btn-send" class="btn btn-primary" type="button">发送</button>
+            <button id="btn-stop" class="btn btn-danger" type="button" hidden>停止</button>
+          </div>
+          <div class="composer-hint">
+            <span>Enter 发送 · Shift+Enter 换行</span>
+            <span id="composer-status" class="composer-status"></span>
+          </div>
+        </footer>
+      </main>
+    </div>
+
+    <div id="login" class="overlay" hidden>
+      <form id="login-form" class="login-card" autocomplete="off">
+        <h2>需要访问口令</h2>
+        <p>此 TradingAgents 研究台已启用访问口令（<code>WEB_TOKEN</code>）。</p>
+        <input id="login-token" type="password" placeholder="输入访问口令" autocomplete="current-password" required />
+        <div id="login-error" class="login-error" hidden></div>
+        <button class="btn btn-primary btn-block" type="submit">进入研究台</button>
+      </form>
+    </div>
+
+    <div id="toast" class="toast" hidden></div>
+    <script src="/app.js" defer></script>
+  </body>
+</html>
