@@ -43,6 +43,7 @@ jobs:
           docker tag "$IMAGE_SHA" "$IMAGE:$TIME_TAG"
           docker tag "$IMAGE_SHA" "$IMAGE:latest"
           echo "IMAGE_SHA=$IMAGE_SHA" >> "$GITHUB_ENV"
+          echo "TIME_TAG=$TIME_TAG" >> "$GITHUB_ENV"
 
       - name: Push to Harbor
         env:
