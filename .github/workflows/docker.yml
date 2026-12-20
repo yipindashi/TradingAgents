@@ -1,0 +1,57 @@
+name: Docker
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - .github/workflows/docker.yml
+      - package.json
+      - package-lock.json
+      - tsconfig.json
+      - tsconfig.build.json
+      - src/**
+      - scripts/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  IMAGE: 10.20.30.1:30003/library/tradingagents
+
+jobs:
+  docker:
+    runs-on: [self-hosted]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Build image
+        run: |
+          SHA_TAG="${GITHUB_SHA::12}"
+          TIME_TAG="$(date -u +%Y%m%d-%H%M)"
+          IMAGE_SHA="$IMAGE:$SHA_TAG"
+          docker build --pull -t "$IMAGE_SHA" .
+          docker run --rm "$IMAGE_SHA" --version
+          docker tag "$IMAGE_SHA" "$IMAGE:$TIME_TAG"
+          docker tag "$IMAGE_SHA" "$IMAGE:latest"
+          echo "IMAGE_SHA=$IMAGE_SHA" >> "$GITHUB_ENV"
+
+      - name: Push to Harbor
+        env:
+          REGISTRY_USERNAME: ${{ secrets.REGISTRY_USERNAME }}
+          REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
+        run: |
+          if [ -n "${REGISTRY_USERNAME:-}" ] && [ -n "${REGISTRY_PASSWORD:-}" ]; then
+            echo "$REGISTRY_PASSWORD" | docker login 10.20.30.1:30003 -u "$REGISTRY_USERNAME" --password-stdin
+          fi
+          docker push "$IMAGE_SHA"
+          docker push "$IMAGE:$TIME_TAG"
+          docker push "$IMAGE:latest"
