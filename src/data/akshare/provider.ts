@@ -59,6 +59,18 @@ export type AkshareGatewayBar = {
   volume?: number | null;
 };
 
+export type AkshareGatewayArticle = {
+  id: string;
+  source?: string | null;
+  publisher?: string | null;
+  title?: string | null;
+  summary?: string | null;
+  content?: string | null;
+  url?: string | null;
+  publishedAt?: string | null;
+  symbols?: string[];
+};
+
 export type AkshareGatewaySearchRow = {
   symbol: string;
   code?: string;
@@ -75,6 +87,7 @@ type HistoryEnvelope = {
   fromDate?: string | null;
   through?: string | null;
   earlierEnd?: string | null;
+  nextCursor?: string | null;
 };
 
 type Envelope<T> = {
@@ -84,6 +97,7 @@ type Envelope<T> = {
   notes?: string[];
   error?: string;
   earlierEnd?: string | null;
+  nextCursor?: string | null;
 };
 
 /** Venue names by exchange prefix; the key's own spelling keeps the exchange. */
@@ -219,6 +233,8 @@ export function akshareProvider(options: {
     if (!answer?.ok) {
       const said = answer?.error ?? "unknown error";
       // The gateway reports a request it cannot serve (an unknown code) as ok:false.
+      if (/无法识别的新闻 id/.test(said))
+        throw new DataError("no_data", `AKShare gateway: ${said}`, { source: NAME });
       if (/无法识别的/.test(said))
         throw new DataError("unsupported", `AKShare gateway: ${said}`, { source: NAME });
       throw new DataError("unavailable", `AKShare gateway: ${said}`, { source: NAME });
@@ -297,6 +313,83 @@ export function akshareProvider(options: {
     };
   };
 
+  const articles = async (
+    ask: {
+      symbol?: string;
+      query?: string;
+      since?: string;
+      until?: string;
+      limit: number;
+      after?: string;
+      topic?: string;
+      eventType?: string;
+      sentiment?: string;
+      impact?: string;
+    },
+    call?: Call,
+  ) => {
+    // The gateway's news covers A-shares and has no topic/sentiment filters; such a request is
+    // passed on to a source that does.
+    if (ask.topic || ask.eventType || ask.sentiment || ask.impact)
+      throw new DataError(
+        "unsupported",
+        "AKShare news has no topic, event-type, sentiment or impact filter; ask again without those filters",
+        { source: NAME },
+      );
+    // A symbol outside the A-shares is passed on to the next source.
+    let symbol = "";
+    if (ask.symbol) {
+      const mapped = akshareSymbol(ask.symbol);
+      if (!mapped)
+        throw new DataError("unsupported", `AKShare news covers A-share securities only, not ${ask.symbol}`, {
+          source: NAME,
+        });
+      symbol = mapped;
+    }
+    const params: Record<string, string> = { limit: String(ask.limit) };
+    if (symbol) params.symbol = symbol;
+    if (ask.query) params.query = ask.query;
+    if (ask.since) params.since = ask.since;
+    if (ask.until) params.until = ask.until;
+    if (ask.after) params.after = ask.after;
+    const body = await request<Envelope<AkshareGatewayArticle>>("/a/news", params, call?.signal);
+    return {
+      articles: (body.rows ?? []).map((row) => ({
+        id: row.id,
+        title: row.title ?? null,
+        publisher: row.publisher ?? null,
+        url: row.url ?? null,
+        published_at: row.publishedAt ?? null,
+        time_kind: "published",
+        annotations: { summary: row.summary ?? null, sentiment: null, impact: null },
+      })),
+      next_cursor: body.nextCursor ?? null,
+    };
+  };
+
+  const article = async (id: string, call?: Call) => {
+    const body = await request<Envelope<AkshareGatewayArticle>>("/a/news/article", { id }, call?.signal);
+    const row = body.rows?.[0];
+    if (!row) throw new DataError("no_data", `AKShare gateway has no article ${id}`, { source: NAME });
+    return {
+      id: row.id,
+      title: row.title ?? null,
+      publisher: row.publisher ?? null,
+      url: row.url ?? null,
+      published_at: row.publishedAt ?? null,
+      available_at: row.publishedAt ?? null,
+      time_kind: "published",
+      word_count: row.content ? row.content.length : null,
+      // The gateway's detail carries the article body; the contract shows it as the summary points.
+      annotations: { summary: row.content || row.summary || null, sentiment: null, impact: null },
+      topics: [],
+      instruments: [],
+      events: [],
+      figures: [],
+      quotations: [],
+    };
+  };
+
   return {
     name: NAME,
     capabilities: {
@@ -361,6 +454,10 @@ export function akshareProvider(options: {
           await dailyOne(second, window, call),
         ],
       },
+      news: {
+        articles,
+        article,
+      },
       instruments: {
         search: async (query: string, kind: string | undefined, call?: Call): Promise<InstrumentMatch[]> => {
           if (kind !== undefined && kind !== "security") {
@@ -380,7 +477,7 @@ export function akshareProvider(options: {
               name: row.name ?? null,
               type: row.type ?? "stock",
               listing_state: "listed",
-              serves: ["quotes", "priceHistory"],
+              serves: ["quotes", "priceHistory", "news"],
             };
           });
         },
