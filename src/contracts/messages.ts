@@ -340,6 +340,7 @@ event odds from Polymarket; the rest is not available.
   "app.queuePaused": () => "Queue paused: Enter sends the next one, Up takes it back",
   "app.dataTauric": () => "Tauric Research",
   "app.dataYahoo": () => "Yahoo prices only",
+  "app.dataAkshare": () => "AKShare A-share data + Yahoo prices",
   "app.interrupted": () => "This question did not finish: the session ended while it ran.",
   "app.stoppedUnexpectedly": ({ reason }: { reason: string }) => `The run stopped unexpectedly: ${reason}`,
   "app.stoppedAtLimit": ({ cap }: { cap: string }) => `stopped at its ${CAP_WORDS[cap] ?? cap} limit`,
@@ -673,6 +674,8 @@ event odds from Polymarket; the rest is not available.
   "config.notAUrl": () => "is not a URL",
   "config.urlScheme": () => "must start with http:// or https://",
   "config.urlCredentials": () => "must not hold credentials; set the model key instead",
+  "config.badAkshareUrl": ({ name, problem }: { name: string; problem: string }) =>
+    `${name} ${problem}; the AKShare data source stays off`,
   "config.badSync": ({ where }: { where: string }) => `sync must be "on" or "off" (${where}); sync stays off`,
   "config.keyLength": ({ min }: { min: number }) => `a key has at least ${min} characters`,
   "config.fixFirst": ({ path }: { path: string }) => `${path} is not valid; fix or remove it first`,

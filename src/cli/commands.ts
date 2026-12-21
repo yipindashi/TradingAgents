@@ -26,7 +26,7 @@ export type SessionInfo = {
   provider: string;
   contextWindow?: number;
   session?: string;
-  /** Where data comes from: Tauric with a key, else Yahoo prices only. */
+  /** Where data comes from: Tauric with a key, else AKShare with its gateway, else Yahoo prices only. */
   data: string;
   /** Whether a Tauric API key is set. */
   tauricKey: boolean;

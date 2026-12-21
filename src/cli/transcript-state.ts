@@ -30,7 +30,15 @@ export type Block = BlockBody & { gap: number };
 
 type BlockBody =
   /** The welcome block, written once before anything else; `news`: its one line of news, if any. */
-  | { id: string; kind: "header"; version: string; model: string; keyed: boolean; news?: string }
+  | {
+      id: string;
+      kind: "header";
+      version: string;
+      model: string;
+      keyed: boolean;
+      data?: string | undefined;
+      news?: string;
+    }
   | { id: string; kind: "question"; text: string }
   /** Lines a command wrote (its output), shown as one quiet block; `links` on a row of their own after them. */
   | { id: string; kind: "lines"; lines: string[]; links?: Link[] }
@@ -330,6 +338,8 @@ type LocalHeader = {
   version: string;
   model: string;
   keyed: boolean;
+  /** Where data comes from, as the session names it. */
+  data?: string | undefined;
   news?: string | undefined;
 };
 export type LocalAction = StreamFailure | LocalNotice | LocalQuestion | LocalLines | LocalList | LocalHeader;
@@ -682,6 +692,7 @@ export function reduceTranscript(
           version: action.version,
           model: action.model,
           keyed: action.keyed,
+          ...(action.data ? { data: action.data } : {}),
           ...(action.news ? { news: action.news } : {}),
         });
       case "local.question":

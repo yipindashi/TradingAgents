@@ -18,10 +18,15 @@ export const ENV = {
   model: envName("MODEL"),
   modelKey: envName("MODEL_API_KEY"),
   tauricKey: "TAURIC_API_KEY",
+  /** The akshare-gateway address that serves A-share quotes and daily history (no key). */
+  akshareGatewayURL: envName("AKSHARE_GATEWAY_URL"),
   sync: envName("SYNC"),
   /** Set to anything: no check for a newer release. */
   noUpdateCheck: envName("NO_UPDATE_CHECK"),
 } as const;
+
+/** Environment variables for data sources that take an address instead of a key. */
+export const AKSHARE_URL_ENV = ENV.akshareGatewayURL;
 
 /** Where each hosted provider's key is looked for in the environment, in order: the first set is used. */
 export const KEY_VARS: { readonly [P in HostedProvider]: readonly string[] } = {

@@ -76,7 +76,7 @@ export function priceHistoryTool(history: PriceHistory, clock: Clock) {
   return defineTool({
     name: "price_history",
     description:
-      "Daily open, high, low, close and volume of one instrument (a US-listed security, a futures contract, a crypto " +
+      "Daily open, high, low, close and volume of one instrument (a US-listed or A-share security, a futures contract, a crypto " +
       "pair or a price series), oldest first; security prices are adjusted for splits and dividends. For a currency " +
       `pair, its daily reference rates instead. Reference the whole result (${referenceTo("e7")}) in returns_risk and beta for ` +
       `returns, volatility, drawdown, VaR and beta, or a column (${referenceTo("e7", "closes")}) in calc. Pages back with \`end\`.`,
@@ -121,7 +121,7 @@ export function priceHistoryTool(history: PriceHistory, clock: Clock) {
       if (interval !== "daily") {
         if (kind !== "security") {
           throw new ToolRefusalError(
-            `${symbol}: intraday bars are for US-listed securities; ask for daily bars instead`,
+            `${symbol}: intraday bars are not available for this instrument; ask for daily bars instead`,
           );
         }
         return intradayBars(history, symbol, interval, period, windowOf(period, to).from, end, signal);

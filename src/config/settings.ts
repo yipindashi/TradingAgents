@@ -87,6 +87,8 @@ export type Settings = {
    */
   namedBy?: string;
   tauricKey?: string;
+  /** The akshare-gateway address for A-share quotes and daily history, when set and valid. */
+  akshareGatewayURL?: string;
   /** Whether sessions are copied to Tauric. Off unless set on; an unreadable value is off. */
   sync: boolean;
   /** Whether sync was set at all (on or off); until it is, an interactive run asks. */
@@ -265,6 +267,13 @@ export async function loadSettings(
   if (syncSetting !== undefined && syncSetting !== "" && syncSetting !== "on" && syncSetting !== "off") {
     problems.push(message("config.badSync", { where: syncFromEnv ? ENV.sync : CONFIG_FILE }));
   }
+  const akshareRaw = fromEnv(ENV.akshareGatewayURL);
+  let akshareGatewayURL: string | undefined;
+  if (akshareRaw !== undefined) {
+    const problem = checkEndpoint(akshareRaw);
+    if (problem) problems.push(message("config.badAkshareUrl", { name: ENV.akshareGatewayURL, problem }));
+    else akshareGatewayURL = akshareRaw.replace(/\/+$/, "");
+  }
   const sync = syncSetting === "on";
   const syncAsked = syncFromEnv || file.sync === "on" || file.sync === "off";
   // Every key found, also those another one shadows.
@@ -301,6 +310,7 @@ export async function loadSettings(
           ? { namedBy: CONFIG_FILE }
           : {}),
     ...(tauricKey ? { tauricKey } : {}),
+    ...(akshareGatewayURL ? { akshareGatewayURL } : {}),
     sync,
     syncAsked,
     keys,

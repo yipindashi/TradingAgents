@@ -77,6 +77,7 @@ function BlockView({ block, columns }: { block: Block; columns: number }) {
             version={block.version}
             model={block.model}
             keyed={block.keyed}
+            data={block.data}
             news={block.news}
             columns={columns}
           />

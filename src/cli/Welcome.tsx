@@ -56,6 +56,7 @@ export function Welcome({
   version,
   model,
   keyed,
+  data,
   news,
   columns,
 }: {
@@ -63,6 +64,8 @@ export function Welcome({
   model: string;
   /** Whether a Tauric API key is set; without one, the news line says where to get one. */
   keyed: boolean;
+  /** Where data comes from, when the session says it. */
+  data?: string | undefined;
   news?: string | undefined;
   columns: number;
 }) {
@@ -72,7 +75,7 @@ export function Welcome({
   const brand = roles.accent.color ? roles.accent : roles.detail;
   const showMark = unicode && columns >= WELCOME_MARK_COLUMNS;
   // The model and data, then the site when the whole of it fits; else the site is left out, not cut.
-  const modelLine = `${printable(model)}${SEPARATOR}${message(keyed ? "app.dataTauric" : "app.dataYahoo")}`;
+  const modelLine = `${printable(model)}${SEPARATOR}${data ?? message(keyed ? "app.dataTauric" : "app.dataYahoo")}`;
   const room = columns - (showMark ? MARK_WIDTH + 3 : 0);
   const site = keyed && stringWidth(`${modelLine}${SEPARATOR}${SITE.text}`) <= room;
   const lines = [

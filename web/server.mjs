@@ -1,14 +1,15 @@
 #!/usr/bin/env node
+
 // TradingAgents Web UI server.
 // Wraps `tradingagents --prompt=... --json` as a streaming research console.
 // Zero npm dependencies: Node 22+ built-ins only.
 
-import http from "node:http";
-import { promises as fs, mkdirSync } from "node:fs";
-import { spawn, execFile } from "node:child_process";
-import path from "node:path";
-import os from "node:os";
+import { execFile, spawn } from "node:child_process";
 import crypto from "node:crypto";
+import { promises as fs, mkdirSync } from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -148,7 +149,9 @@ const runs = new Map(); // runId -> run
 const activeByConv = new Map(); // convId -> runId
 
 function makeTitle(question) {
-  const clean = String(question || "").replace(/\s+/g, " ").trim();
+  const clean = String(question || "")
+    .replace(/\s+/g, " ")
+    .trim();
   if (!clean) return "新对话";
   return clean.length > 42 ? `${clean.slice(0, 42)}…` : clean;
 }
@@ -269,7 +272,9 @@ function compactEvents(events) {
 
 function sseSend(res, id, event, data) {
   try {
-    res.write(`${id !== null && id !== undefined ? `id: ${id}\n` : ""}event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    res.write(
+      `${id !== null && id !== undefined ? `id: ${id}\n` : ""}event: ${event}\ndata: ${JSON.stringify(data)}\n\n`,
+    );
   } catch {}
 }
 
@@ -300,7 +305,8 @@ function handleEnvelope(run, conv, turn, env) {
       turn.status = "completed";
       turn.answer = ev.answer ?? "";
       turn.sources = Array.isArray(ev.sources) ? ev.sources : [];
-      if (Array.isArray(ev.missingCitations) && ev.missingCitations.length) turn.missingCitations = ev.missingCitations;
+      if (Array.isArray(ev.missingCitations) && ev.missingCitations.length)
+        turn.missingCitations = ev.missingCitations;
       turn.usage = ev.usage || turn.usage || null;
       turn.durationMs = typeof ev.durationMs === "number" ? ev.durationMs : turn.durationMs;
       break;
@@ -417,8 +423,9 @@ function startRun(conv, question) {
   child.stdout.setEncoding("utf8");
   child.stdout.on("data", (chunk) => {
     stdoutBuf += chunk;
-    let idx;
-    while ((idx = stdoutBuf.indexOf("\n")) >= 0) {
+    for (;;) {
+      const idx = stdoutBuf.indexOf("\n");
+      if (idx < 0) break;
       const line = stdoutBuf.slice(0, idx).trim();
       stdoutBuf = stdoutBuf.slice(idx + 1);
       if (!line) continue;
@@ -441,8 +448,9 @@ function startRun(conv, question) {
   child.stderr.setEncoding("utf8");
   child.stderr.on("data", (chunk) => {
     stderrBuf += chunk;
-    let idx;
-    while ((idx = stderrBuf.indexOf("\n")) >= 0) {
+    for (;;) {
+      const idx = stderrBuf.indexOf("\n");
+      if (idx < 0) break;
       const line = stderrBuf.slice(0, idx).trimEnd();
       stderrBuf = stderrBuf.slice(idx + 1);
       if (line.trim()) broadcastLog(run, line);
@@ -485,7 +493,15 @@ function summarizeAgentsAndTools(turn) {
     const ev = env.event || {};
     const rid = env.run || "";
     if (rid && !runsById.has(rid)) {
-      runsById.set(rid, { id: rid, label: "", agent: "", tier: "", status: "running", callId: null, tools: [] });
+      runsById.set(rid, {
+        id: rid,
+        label: "",
+        agent: "",
+        tier: "",
+        status: "running",
+        callId: null,
+        tools: [],
+      });
     }
     const r = rid ? runsById.get(rid) : null;
     switch (ev.type) {
@@ -510,7 +526,14 @@ function summarizeAgentsAndTools(turn) {
         latestPlan = ev.steps || [];
         break;
       case "tool.called":
-        if (r) r.tools.push({ call: ev.call, label: ev.label || ev.name, kind: ev.kind || "", status: "running", summary: "" });
+        if (r)
+          r.tools.push({
+            call: ev.call,
+            label: ev.label || ev.name,
+            kind: ev.kind || "",
+            status: "running",
+            summary: "",
+          });
         break;
       case "tool.completed":
         if (r) {
@@ -572,7 +595,8 @@ function exportMarkdown(conv) {
     }
     if (tools.length) {
       out.push("<details><summary>工具调用记录</summary>", "");
-      for (const t of tools) out.push(`- \`${t.label}\`（${t.kind || "tool"}，${t.status}）${t.summary ? `：${t.summary}` : ""}`);
+      for (const t of tools)
+        out.push(`- \`${t.label}\`（${t.kind || "tool"}，${t.status}）${t.summary ? `：${t.summary}` : ""}`);
       out.push("", "</details>", "");
     }
     if (turn.answer) {
@@ -686,20 +710,32 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, err.status || 400, { error: err.message });
       }
       if (!WEB_TOKEN) return sendJson(res, 200, { ok: true });
-      if (!safeEqual(String(body.token || ""), WEB_TOKEN)) return sendJson(res, 401, { error: "invalid_token" });
-      return sendJson(res, 200, { ok: true }, {
-        "Set-Cookie": `ta_auth=${encodeURIComponent(WEB_TOKEN)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000`,
-      });
+      if (!safeEqual(String(body.token || ""), WEB_TOKEN))
+        return sendJson(res, 401, { error: "invalid_token" });
+      return sendJson(
+        res,
+        200,
+        { ok: true },
+        {
+          "Set-Cookie": `ta_auth=${encodeURIComponent(WEB_TOKEN)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000`,
+        },
+      );
     }
 
     if (p === "/api/logout" && method === "POST") {
-      return sendJson(res, 200, { ok: true }, {
-        "Set-Cookie": "ta_auth=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax",
-      });
+      return sendJson(
+        res,
+        200,
+        { ok: true },
+        {
+          "Set-Cookie": "ta_auth=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax",
+        },
+      );
     }
 
     if (p.startsWith("/api/")) {
-      if (!isAuthed(req, url)) return sendJson(res, 401, { error: "unauthorized", authRequired: Boolean(WEB_TOKEN) });
+      if (!isAuthed(req, url))
+        return sendJson(res, 401, { error: "unauthorized", authRequired: Boolean(WEB_TOKEN) });
 
       if (p === "/api/config" && method === "GET") {
         return sendJson(res, 200, {
@@ -708,6 +744,7 @@ const server = http.createServer(async (req, res) => {
           hasDeepSeekKey: Boolean(process.env.DEEPSEEK_API_KEY),
           hasModelApiKey: Boolean(process.env.TRADINGAGENTS_MODEL_API_KEY),
           hasTauricKey: Boolean(process.env.TAURIC_API_KEY),
+          akshareGatewayURL: process.env.TRADINGAGENTS_AKSHARE_GATEWAY_URL || "",
           authRequired: Boolean(WEB_TOKEN),
           maxConcurrent: MAX_CONCURRENT,
           activeRuns: activeRunCount(),
@@ -758,7 +795,8 @@ const server = http.createServer(async (req, res) => {
           return sendJson(res, 200, summaryOf(conv));
         }
         if (method === "DELETE") {
-          if (activeByConv.has(conv.id)) return sendJson(res, 409, { error: "该对话正在运行，请先停止后再删除。" });
+          if (activeByConv.has(conv.id))
+            return sendJson(res, 409, { error: "该对话正在运行，请先停止后再删除。" });
           if (saveTimers.has(conv.id)) {
             clearTimeout(saveTimers.get(conv.id));
             saveTimers.delete(conv.id);
@@ -784,9 +822,12 @@ const server = http.createServer(async (req, res) => {
       if (m && method === "POST") {
         const conv = await getConversation(decodeURIComponent(m[1]));
         if (!conv) return sendJson(res, 404, { error: "对话不存在" });
-        if (activeByConv.has(conv.id)) return sendJson(res, 409, { error: "该对话已有问题正在研究，请等待完成或先停止。" });
+        if (activeByConv.has(conv.id))
+          return sendJson(res, 409, { error: "该对话已有问题正在研究，请等待完成或先停止。" });
         if (activeRunCount() >= MAX_CONCURRENT) {
-          return sendJson(res, 429, { error: `当前同时运行的研究任务已达上限（${MAX_CONCURRENT}），请稍后再试。` });
+          return sendJson(res, 429, {
+            error: `当前同时运行的研究任务已达上限（${MAX_CONCURRENT}），请稍后再试。`,
+          });
         }
         let body;
         try {

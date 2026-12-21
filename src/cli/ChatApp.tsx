@@ -227,6 +227,7 @@ export function ChatApp({
       version: info.version,
       model: info.model,
       keyed: info.tauricKey,
+      data: info.data,
       news,
     });
     let state = (earlier?.events ?? []).reduce(reduceTranscript, start);

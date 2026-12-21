@@ -18,6 +18,7 @@ import {
   type RouteName,
 } from "../contracts/index.js";
 import { DEFAULT_LIMITS, type Limits, MODEL, SYNC } from "../contracts/limits.js";
+import { akshareProvider } from "../data/akshare/provider.js";
 import type { Capability, DailyBars, PriceHistory } from "../data/capabilities.js";
 import { DataError } from "../data/errors.js";
 import { PolymarketClient } from "../data/polymarket/client.js";
@@ -44,6 +45,8 @@ type EngineSettings = {
   /** What a question and its agents may use; the defaults (step guards only) unless given. */
   limits?: Limits;
   tauricKey?: string;
+  /** The akshare-gateway address serving A-share quotes and daily history. */
+  akshareGatewayURL?: string;
   version: string;
   /** The clock turns are dated by (tests fix it). */
   today?: Date;
@@ -260,7 +263,7 @@ export function createEngine(settings: EngineSettings): Engine {
 
 /** The providers a setup has: Tauric with a key; Yahoo and Polymarket need none. */
 export function dataProviders(
-  settings: Pick<EngineSettings, "tauricKey" | "fetch">,
+  settings: Pick<EngineSettings, "tauricKey" | "akshareGatewayURL" | "fetch">,
   clock: Clock = () => new Date(),
 ): Providers {
   return {
@@ -272,6 +275,15 @@ export function dataProviders(
               ...(settings.fetch ? { fetch: settings.fetch } : {}),
             }),
           ),
+        }
+      : {}),
+    ...(settings.akshareGatewayURL
+      ? {
+          akshare: akshareProvider({
+            baseURL: settings.akshareGatewayURL,
+            now: clock,
+            ...(settings.fetch ? { fetch: settings.fetch } : {}),
+          }),
         }
       : {}),
     yahoo: yahooProvider({ now: clock, ...(settings.fetch ? { fetch: settings.fetch } : {}) }),

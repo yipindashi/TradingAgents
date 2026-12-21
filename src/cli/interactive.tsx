@@ -214,7 +214,13 @@ function sessionInfo(
     provider: model.provider,
     contextWindow: context.window,
     session: session.id,
-    data: message(settings.tauricKey ? "app.dataTauric" : "app.dataYahoo"),
+    data: message(
+      settings.tauricKey
+        ? "app.dataTauric"
+        : settings.akshareGatewayURL
+          ? "app.dataAkshare"
+          : "app.dataYahoo",
+    ),
     tauricKey: Boolean(settings.tauricKey),
     ...(catalog
       ? (() => {

@@ -41,7 +41,7 @@ export function quoteTool(quotes: Quotes) {
   return defineTool({
     name: "quote",
     description:
-      "Latest quotes of one or several instruments at once: a US-listed security (price, day " +
+      "Latest quotes of one or several instruments at once: a US-listed or A-share security (price, day " +
       "change, session state, 52-week range, market cap), a futures contract's front month, a currency pair, a " +
       "crypto pair (24-hour change) or a price series.",
     kind: "data",

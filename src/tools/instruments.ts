@@ -38,7 +38,7 @@ export function findInstrumentTool(instruments: Instruments) {
     description:
       "Find instruments by name or code (gold, crude oil, S&P 500, euro dollar, bitcoin, CPI) and get their keys " +
       "for quote, price_history, technicals and macro_series, with the tools that serve each. A US stock's ticker " +
-      "works in those tools as it is.",
+      "or an A-share code (600519, SH600519) works in those tools as it is.",
     kind: "data",
     parallelSafe: true,
     input: z.object({

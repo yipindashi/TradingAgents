@@ -1,5 +1,4 @@
 /* TradingAgents 研究台 — browser console (zero dependencies). */
-"use strict";
 
 (() => {
   // ---------------------------------------------------------------------------
@@ -16,7 +15,8 @@
         if (k === "class") node.className = v;
         else if (k === "html") node.innerHTML = v;
         else if (k === "text") node.textContent = v;
-        else if (k.startsWith("on") && typeof v === "function") node.addEventListener(k.slice(2).toLowerCase(), v);
+        else if (k.startsWith("on") && typeof v === "function")
+          node.addEventListener(k.slice(2).toLowerCase(), v);
         else node.setAttribute(k, v === true ? "" : String(v));
       }
     }
@@ -71,7 +71,13 @@
   let onUnauthorized = () => {};
 
   async function api(path, opts = {}) {
-    const init = { ...opts, headers: { ...(opts.body !== undefined ? { "Content-Type": "application/json" } : {}), ...(opts.headers || {}) } };
+    const init = {
+      ...opts,
+      headers: {
+        ...(opts.body !== undefined ? { "Content-Type": "application/json" } : {}),
+        ...(opts.headers || {}),
+      },
+    };
     const res = await fetch(path, init);
     const text = await res.text();
     let data = null;
@@ -96,7 +102,10 @@
   // ---------------------------------------------------------------------------
 
   function escapeHtml(s) {
-    return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+    return String(s).replace(
+      /[&<>"']/g,
+      (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
+    );
   }
 
   function safeUrl(url) {
@@ -125,13 +134,18 @@
       return `<a href="${safe}"${ext}>${label}</a>`;
     });
     // autolinks (not already inside an attribute)
-    s = s.replace(/(^|[\s(])(https?:\/\/[^\s<)"']+)/g, (_m, pre, url) => `${pre}<a href="${safeUrl(url)}" target="_blank" rel="noopener noreferrer">${url}</a>`);
+    s = s.replace(
+      /(^|[\s(])(https?:\/\/[^\s<)"']+)/g,
+      (_m, pre, url) =>
+        `${pre}<a href="${safeUrl(url)}" target="_blank" rel="noopener noreferrer">${url}</a>`,
+    );
     // emphasis
     s = s.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
     s = s.replace(/__([^_\n]+)__/g, "<strong>$1</strong>");
     s = s.replace(/(^|[^*\w])\*([^*\n]+)\*/g, "$1<em>$2</em>");
     s = s.replace(/~~([^~\n]+)~~/g, "<del>$1</del>");
     // restore code
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: sentinel markers around code spans
     s = s.replace(/\u0000(\d+)\u0000/g, (_m, i) => `<code>${codes[Number(i)]}</code>`);
     return s;
   }
@@ -144,7 +158,9 @@
   }
 
   function renderMarkdown(src) {
-    const lines = String(src || "").replace(/\r\n?/g, "\n").split("\n");
+    const lines = String(src || "")
+      .replace(/\r\n?/g, "\n")
+      .split("\n");
     const html = [];
     let i = 0;
     let para = [];
@@ -208,7 +224,11 @@
       }
 
       // table
-      if (line.includes("|") && i + 1 < lines.length && /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?\s*$/.test(lines[i + 1])) {
+      if (
+        line.includes("|") &&
+        i + 1 < lines.length &&
+        /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?\s*$/.test(lines[i + 1])
+      ) {
         flushPara();
         const head = splitTableRow(line);
         i += 2;
@@ -456,8 +476,24 @@
     const anyModelKey = Boolean(c.hasDeepSeekKey || c.hasModelApiKey || c.hasTauricKey);
     dom.sideConfig.replaceChildren(
       h("div", { class: "config-line" }, "模型：", h("b", null, c.model || "默认")),
-      h("div", { class: `config-line${anyModelKey ? "" : " config-warn"}` }, "模型 Key：", h("b", null, anyModelKey ? "已配置" : "未配置")),
-      h("div", { class: `config-line${c.hasTauricKey ? "" : " config-warn"}` }, "Tauric Key：", h("b", null, c.hasTauricKey ? "已配置" : "未配置")),
+      h(
+        "div",
+        { class: `config-line${anyModelKey ? "" : " config-warn"}` },
+        "模型 Key：",
+        h("b", null, anyModelKey ? "已配置" : "未配置"),
+      ),
+      h(
+        "div",
+        { class: `config-line${c.hasTauricKey ? "" : " config-warn"}` },
+        "Tauric Key：",
+        h("b", null, c.hasTauricKey ? "已配置" : "未配置"),
+      ),
+      h(
+        "div",
+        { class: `config-line${c.akshareGatewayURL || c.hasTauricKey ? "" : " config-warn"}` },
+        "AKShare 网关：",
+        h("b", null, c.akshareGatewayURL ? "已接入（A股行情/日线）" : c.hasTauricKey ? "未接入" : "未配置"),
+      ),
       h("div", { class: "config-line" }, "版本：", h("b", null, c.version || "—")),
     );
     if (dom.btnLogout) dom.btnLogout.hidden = !c.authRequired;
@@ -467,7 +503,9 @@
     if (!dom.convList) return;
     const items = state.conversations || [];
     if (!items.length) {
-      dom.convList.replaceChildren(h("div", { class: "conv-meta", style: "padding: 6px 8px" }, "还没有对话记录"));
+      dom.convList.replaceChildren(
+        h("div", { class: "conv-meta", style: "padding: 6px 8px" }, "还没有对话记录"),
+      );
       return;
     }
     dom.convList.replaceChildren(
@@ -563,7 +601,8 @@
       renderSuggestions();
       updateComposer();
       if (conv.activeRunId) {
-        const turn = conv.turns.find((t) => t.runId === conv.activeRunId) || conv.turns[conv.turns.length - 1];
+        const turn =
+          conv.turns.find((t) => t.runId === conv.activeRunId) || conv.turns[conv.turns.length - 1];
         if (turn) attachStream(conv.activeRunId, turn);
       }
       if (location.hash !== `#conv=${encodeURIComponent(conv.id)}`) {
@@ -587,7 +626,8 @@
       renderSuggestions();
       updateComposer();
       if (conv.activeRunId) {
-        const turn = conv.turns.find((t) => t.runId === conv.activeRunId) || conv.turns[conv.turns.length - 1];
+        const turn =
+          conv.turns.find((t) => t.runId === conv.activeRunId) || conv.turns[conv.turns.length - 1];
         if (turn) attachStream(conv.activeRunId, turn);
       }
     } catch (err) {
@@ -596,7 +636,12 @@
   }
 
   async function deleteConversation(summary) {
-    if (!window.confirm(`确定删除对话「${truncate(summary.title || "新对话", 30)}」吗？\n服务端保存的对话记录和 TradingAgents 会话都会被删除。`)) return;
+    if (
+      !window.confirm(
+        `确定删除对话「${truncate(summary.title || "新对话", 30)}」吗？\n服务端保存的对话记录和 TradingAgents 会话都会被删除。`,
+      )
+    )
+      return;
     try {
       await api(`/api/conversations/${encodeURIComponent(summary.id)}`, { method: "DELETE" });
       if (state.conv && state.conv.id === summary.id) {
@@ -799,7 +844,10 @@
           });
           break;
         case "compaction.failed":
-          d.notices.push({ level: "warn", text: `压缩早期对话失败：${(ev.error && ev.error.message) || ""}` });
+          d.notices.push({
+            level: "warn",
+            text: `压缩早期对话失败：${(ev.error && ev.error.message) || ""}`,
+          });
           break;
         case "memory.recalled":
           if (ev.entries > 0) d.notices.push({ level: "info", text: `已召回 ${ev.entries} 条历史记忆` });
@@ -977,7 +1025,11 @@
           "tbody",
           null,
           ...(preview.rows || []).map((row) =>
-            h("tr", null, ...row.map((cell, i) => h("td", { class: right.includes(i) ? "num" : null }, String(cell)))),
+            h(
+              "tr",
+              null,
+              ...row.map((cell, i) => h("td", { class: right.includes(i) ? "num" : null }, String(cell))),
+            ),
           ),
         ),
       ),
@@ -995,12 +1047,16 @@
       h(
         "div",
         { class: "tool-head" },
-        kindLabel ? h("span", { class: `tool-kind ${item.kind ? `kind-${item.kind}` : ""}` }, kindLabel) : null,
+        kindLabel
+          ? h("span", { class: `tool-kind ${item.kind ? `kind-${item.kind}` : ""}` }, kindLabel)
+          : null,
         h("span", { class: "tool-label", title: item.label || item.name }, item.label || item.name),
         h("span", { class: "tool-name" }, item.name),
         h(
           "span",
-          { class: `tool-state${item.status === "completed" ? " ok" : item.status === "failed" ? " bad" : ""}` },
+          {
+            class: `tool-state${item.status === "completed" ? " ok" : item.status === "failed" ? " bad" : ""}`,
+          },
           item.status === "running" ? h("span", { class: "spinner" }) : null,
           stateText,
         ),
@@ -1040,7 +1096,12 @@
         argsText = String(item.args);
       }
       row.append(
-        detailsBlock(v, `${item.call || item.name}:args`, `调用参数 · ${truncate(item.label || item.name, 40)}`, h("pre", { class: "args-json" }, argsText)),
+        detailsBlock(
+          v,
+          `${item.call || item.name}:args`,
+          `调用参数 · ${truncate(item.label || item.name, 40)}`,
+          h("pre", { class: "args-json" }, argsText),
+        ),
       );
     }
 
@@ -1099,11 +1160,15 @@
       { class: "agent-head" },
       h("span", { class: "agent-badge" }, isMain ? "MAIN" : r.agent || "AGENT"),
       h("span", { class: "agent-label" }, label),
-      r.tier ? h("span", { class: "run-tier" }, r.tier === "deep" ? "深度" : r.tier === "quick" ? "快速" : r.tier) : null,
+      r.tier
+        ? h("span", { class: "run-tier" }, r.tier === "deep" ? "深度" : r.tier === "quick" ? "快速" : r.tier)
+        : null,
       r.model ? h("span", { class: "run-model" }, r.model) : null,
       h(
         "span",
-        { class: `agent-status${r.status === "completed" ? " ok" : r.status === "failed" || r.status === "cancelled" ? " bad" : ""}` },
+        {
+          class: `agent-status${r.status === "completed" ? " ok" : r.status === "failed" || r.status === "cancelled" ? " bad" : ""}`,
+        },
         r.status === "running" ? h("span", { class: "spinner" }) : null,
         statusText,
       ),
@@ -1112,11 +1177,19 @@
 
     // Sub-agent task brief
     if (!isMain) {
-      const brief = parentTool && parentTool.args && typeof parentTool.args === "object" ? parentTool.args.brief : undefined;
+      const brief =
+        parentTool && parentTool.args && typeof parentTool.args === "object"
+          ? parentTool.args.brief
+          : undefined;
       if (brief) {
-        card.append(detailsBlock(v, `${r.id}:brief`, "任务简报", h("div", { class: "stream-text" }, String(brief))));
+        card.append(
+          detailsBlock(v, `${r.id}:brief`, "任务简报", h("div", { class: "stream-text" }, String(brief))),
+        );
       }
-      const evidence = parentTool && parentTool.args && typeof parentTool.args === "object" ? parentTool.args.evidence : undefined;
+      const evidence =
+        parentTool && parentTool.args && typeof parentTool.args === "object"
+          ? parentTool.args.evidence
+          : undefined;
       if (Array.isArray(evidence) && evidence.length) {
         card.append(h("div", { class: "meta-line" }, `传入证据：${evidence.join("、")}`));
       }
@@ -1154,7 +1227,13 @@
     // Live step
     if (r.current && (r.current.text || r.current.reasoning)) {
       card.append(h("div", { class: "live-line" }, h("span", { class: "spinner" }), "模型正在输出…"));
-      const b = stepBlock({ id: r.current.id, text: r.current.text, reasoning: r.current.reasoning, finish: "" }, r, turn, v, true);
+      const b = stepBlock(
+        { id: r.current.id, text: r.current.text, reasoning: r.current.reasoning, finish: "" },
+        r,
+        turn,
+        v,
+        true,
+      );
       if (b) card.append(b);
     } else if (r.status === "running") {
       const runningTool = [...r.timeline].reverse().find((t) => t.type === "tool" && t.status === "running");
@@ -1205,12 +1284,22 @@
         h(
           "div",
           { class: "section" },
-          h("div", { class: "sec-title" }, "研究计划", h("span", { class: "count" }, `${done}/${d.plan.length}`)),
+          h(
+            "div",
+            { class: "sec-title" },
+            "研究计划",
+            h("span", { class: "count" }, `${done}/${d.plan.length}`),
+          ),
           h(
             "ol",
             { class: "plan-list" },
             ...d.plan.map((s, idx) =>
-              h("li", { class: `plan-step ${s.status}`, key: `step-${idx}` }, h("span", { class: "step-ico" }), h("span", null, s.text)),
+              h(
+                "li",
+                { class: `plan-step ${s.status}`, key: `step-${idx}` },
+                h("span", { class: "step-ico" }),
+                h("span", null, s.text),
+              ),
             ),
           ),
         ),
@@ -1233,7 +1322,9 @@
         if (r) proc.append(buildRunCard(r, turn, d, v, false, null));
       }
     } else if (turn.status === "running") {
-      proc.append(h("div", { class: "live-line" }, h("span", { class: "spinner" }), "正在启动 TradingAgents…"));
+      proc.append(
+        h("div", { class: "live-line" }, h("span", { class: "spinner" }), "正在启动 TradingAgents…"),
+      );
     }
 
     return proc;
@@ -1317,7 +1408,11 @@
 
     if (Array.isArray(turn.missingCitations) && turn.missingCitations.length) {
       card.append(
-        h("div", { class: "missing-citations" }, `回答引用了不存在的来源：${turn.missingCitations.join("、")}（已从正文中省略）`),
+        h(
+          "div",
+          { class: "missing-citations" },
+          `回答引用了不存在的来源：${turn.missingCitations.join("、")}（已从正文中省略）`,
+        ),
       );
     }
 
@@ -1367,9 +1462,16 @@
     const metaBits = [h("span", null, fmtTime(turn.askedAt))];
     if (turn.durationMs) metaBits.push(h("span", null, `用时 ${fmtDuration(turn.durationMs)}`));
     if (turn.usage) {
-      metaBits.push(h("span", null, `输入 ${fmtNum(turn.usage.inputTokens)} / 输出 ${fmtNum(turn.usage.outputTokens)} tokens`));
+      metaBits.push(
+        h(
+          "span",
+          null,
+          `输入 ${fmtNum(turn.usage.inputTokens)} / 输出 ${fmtNum(turn.usage.outputTokens)} tokens`,
+        ),
+      );
     }
-    if (Array.isArray(turn.sources) && turn.sources.length) metaBits.push(h("span", null, `${turn.sources.length} 个来源`));
+    if (Array.isArray(turn.sources) && turn.sources.length)
+      metaBits.push(h("span", null, `${turn.sources.length} 个来源`));
 
     root.append(
       h(
@@ -1414,7 +1516,8 @@
       const footer = h("div", { class: "turn-footer" });
       const shown = events.slice(-400);
       const rawText =
-        shown.map((e) => JSON.stringify(e)).join("\n") + (logs.length ? `\n--- 进程日志 ---\n${logs.slice(-100).join("\n")}` : "");
+        shown.map((e) => JSON.stringify(e)).join("\n") +
+        (logs.length ? `\n--- 进程日志 ---\n${logs.slice(-100).join("\n")}` : "");
       footer.append(
         detailsBlock(
           v,
@@ -1476,7 +1579,11 @@
       if (c && !c.hasDeepSeekKey && !c.hasModelApiKey && !c.hasTauricKey) {
         missing.push("未检测到可用的模型凭据（DEEPSEEK_API_KEY）。请确认集群 Secret 已配置并重启 Pod");
       } else if (c && !c.hasTauricKey) {
-        missing.push("未检测到 TAURIC_API_KEY，部分数据源可能不可用");
+        missing.push(
+          c.akshareGatewayURL
+            ? "已接入 AKShare 网关（A股行情/日线可用）；未设置 TAURIC_API_KEY，财报、新闻、宏观等 Tauric 专属数据不可用"
+            : "未检测到 TAURIC_API_KEY，且未配置 TRADINGAGENTS_AKSHARE_GATEWAY_URL，行情/日线仅美股可用",
+        );
       }
       dom.emptyNotice.hidden = missing.length === 0;
       dom.emptyNotice.textContent = missing.join("；");
@@ -1517,7 +1624,8 @@
       } catch {
         return;
       }
-      const events = turn.events || (turn.events = []);
+      if (!turn.events) turn.events = [];
+      const events = turn.events;
       const lastSeq = events.length ? events[events.length - 1].seq : -1;
       if (typeof env.seq === "number" && typeof lastSeq === "number" && env.seq <= lastSeq) return; // replay dedupe
       events.push(env);
@@ -1526,7 +1634,8 @@
         turn.status = "completed";
         turn.answer = ev.answer || "";
         turn.sources = Array.isArray(ev.sources) ? ev.sources : [];
-        if (Array.isArray(ev.missingCitations) && ev.missingCitations.length) turn.missingCitations = ev.missingCitations;
+        if (Array.isArray(ev.missingCitations) && ev.missingCitations.length)
+          turn.missingCitations = ev.missingCitations;
         if (ev.usage) turn.usage = ev.usage;
         if (typeof ev.durationMs === "number") turn.durationMs = ev.durationMs;
       } else if (ev.type === "turn.failed") {
@@ -1543,7 +1652,8 @@
     es.addEventListener("log", (e) => {
       try {
         const d = JSON.parse(e.data);
-        (turn.logs || (turn.logs = [])).push(d.text);
+        if (!turn.logs) turn.logs = [];
+        turn.logs.push(d.text);
         scheduleRenderTurn(v, turn);
       } catch {}
     });
@@ -1664,7 +1774,8 @@
     const input = document.createElement("input");
     input.value = original;
     input.maxLength = 120;
-    input.style.cssText = "font:inherit;font-weight:650;width:100%;padding:2px 6px;border:1px solid var(--accent);border-radius:6px;background:var(--panel);color:var(--text);";
+    input.style.cssText =
+      "font:inherit;font-weight:650;width:100%;padding:2px 6px;border:1px solid var(--accent);border-radius:6px;background:var(--panel);color:var(--text);";
     dom.convTitle.replaceWith(input);
     input.focus();
     input.select();
@@ -1778,7 +1889,9 @@
       await refreshConversations();
 
       const hashMatch = location.hash.match(/^#conv=([^&]+)$/);
-      const initialId = hashMatch ? decodeURIComponent(hashMatch[1]) : state.conversations[0] && state.conversations[0].id;
+      const initialId = hashMatch
+        ? decodeURIComponent(hashMatch[1])
+        : state.conversations[0] && state.conversations[0].id;
       if (initialId && state.conversations.some((c) => c.id === initialId)) {
         await openConversation(initialId);
       } else {

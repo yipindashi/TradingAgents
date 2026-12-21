@@ -25,30 +25,30 @@ node /app/web/server.mjs
 
 ## 环境变量
 
-| 变量 | 默认值 | 说明 |
-| --- | --- | --- |
-| `WEB_PORT` / `PORT` | `3000` | 监听端口 |
-| `HOST` | `0.0.0.0` | 监听地址 |
-| `TRADINGAGENTS_BIN` | `tradingagents` | CLI 可执行文件路径 |
-| `TRADINGAGENTS_HOME` | `~/.tauric/tradingagents` | CLI 会话存储目录；网页对话记录存于其下 `web/` |
-| `WEB_DATA_DIR` | `$TRADINGAGENTS_HOME/web` | 网页对话记录目录 |
-| `WEB_TOKEN` | 空（不鉴权） | 访问口令；登录后发放 HttpOnly Cookie |
-| `MAX_CONCURRENT_RUNS` | `3` | 同时运行的研究任务上限 |
-| `DEEPSEEK_API_KEY` / `TAURIC_API_KEY` / `TRADINGAGENTS_MODEL_API_KEY` | — | 透传给 CLI 的模型与数据源密钥（`/api/config` 只返回是否已配置，不返回值） |
+| 变量                                                                  | 默认值                    | 说明                                                                      |
+| --------------------------------------------------------------------- | ------------------------- | ------------------------------------------------------------------------- |
+| `WEB_PORT` / `PORT`                                                   | `3000`                    | 监听端口                                                                  |
+| `HOST`                                                                | `0.0.0.0`                 | 监听地址                                                                  |
+| `TRADINGAGENTS_BIN`                                                   | `tradingagents`           | CLI 可执行文件路径                                                        |
+| `TRADINGAGENTS_HOME`                                                  | `~/.tauric/tradingagents` | CLI 会话存储目录；网页对话记录存于其下 `web/`                             |
+| `WEB_DATA_DIR`                                                        | `$TRADINGAGENTS_HOME/web` | 网页对话记录目录                                                          |
+| `WEB_TOKEN`                                                           | 空（不鉴权）              | 访问口令；登录后发放 HttpOnly Cookie                                      |
+| `MAX_CONCURRENT_RUNS`                                                 | `3`                       | 同时运行的研究任务上限                                                    |
+| `DEEPSEEK_API_KEY` / `TAURIC_API_KEY` / `TRADINGAGENTS_MODEL_API_KEY` | —                         | 透传给 CLI 的模型与数据源密钥（`/api/config` 只返回是否已配置，不返回值） |
 
 ## HTTP 接口
 
-| 方法 | 路径 | 说明 |
-| --- | --- | --- |
-| GET | `/api/health` | 健康检查 `{"ok":true}` |
-| POST | `/api/login` / `/api/logout` | 口令登录 / 退出（启用 `WEB_TOKEN` 时） |
-| GET | `/api/config` | 版本、是否启用口令、并发上限、密钥是否已配置 |
-| GET / POST | `/api/conversations` | 列出 / 新建对话 |
-| GET / PATCH / DELETE | `/api/conversations/:id` | 读取（含事件）/ 重命名 / 删除 |
-| POST | `/api/conversations/:id/messages` | 发送提问，启动一次运行 `{runId, turnId}` |
-| GET | `/api/conversations/:id/export?format=md` | 导出 Markdown |
-| GET | `/api/runs/:runId/stream` | SSE：`envelope`（CLI 事件）、`log`（stderr 行）、`end`（最终状态） |
-| POST | `/api/runs/:runId/cancel` | 停止运行 |
+| 方法                 | 路径                                      | 说明                                                               |
+| -------------------- | ----------------------------------------- | ------------------------------------------------------------------ |
+| GET                  | `/api/health`                             | 健康检查 `{"ok":true}`                                             |
+| POST                 | `/api/login` / `/api/logout`              | 口令登录 / 退出（启用 `WEB_TOKEN` 时）                             |
+| GET                  | `/api/config`                             | 版本、是否启用口令、并发上限、密钥是否已配置                       |
+| GET / POST           | `/api/conversations`                      | 列出 / 新建对话                                                    |
+| GET / PATCH / DELETE | `/api/conversations/:id`                  | 读取（含事件）/ 重命名 / 删除                                      |
+| POST                 | `/api/conversations/:id/messages`         | 发送提问，启动一次运行 `{runId, turnId}`                           |
+| GET                  | `/api/conversations/:id/export?format=md` | 导出 Markdown                                                      |
+| GET                  | `/api/runs/:runId/stream`                 | SSE：`envelope`（CLI 事件）、`log`（stderr 行）、`end`（最终状态） |
+| POST                 | `/api/runs/:runId/cancel`                 | 停止运行                                                           |
 
 ## 目录
 
