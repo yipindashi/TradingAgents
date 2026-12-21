@@ -14,7 +14,9 @@ export const ROUTES: { readonly [Name in Capability]: readonly ProviderName[] } 
   priceHistory: ["tauric", "akshare", "yahoo"],
   statements: ["tauric"],
   filings: ["tauric"],
-  news: ["tauric"],
+  // The free multi-source news feed (CLS / Eastmoney / Wallstreetcn) comes first; Tauric's annotated
+  // news stays behind it for requests the free feed cannot narrow (topic, event type, tone, impact).
+  news: ["akshare", "tauric"],
   profiles: ["tauric"],
   ownership: ["tauric"],
   corporateActions: ["tauric"],
