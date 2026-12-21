@@ -61,7 +61,7 @@ export function profileTool(profiles: Profiles) {
   return defineTool({
     name: "profile",
     description:
-      "What a US-listed company is and its current key figures: sector and industry, country, market cap, valuation " +
+      "What a US-listed or A-share company is and its current key figures: sector and industry, country, market cap, valuation " +
       "ratios, margins, growth, cash and debt.",
     kind: "data",
     parallelSafe: true,

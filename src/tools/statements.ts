@@ -1,6 +1,6 @@
 // Copyright 2026 Tauric Research
 // SPDX-License-Identifier: Apache-2.0
-/** Income statement, balance sheet or cash flow of one company, from its SEC filings. */
+/** Income statement, balance sheet or cash flow of one company, from its SEC filings or F10 reports. */
 import { z } from "zod";
 import { message } from "../contracts/index.js";
 import type { Statements } from "../data/capabilities.js";
@@ -56,8 +56,11 @@ export function statementsTool(statements: Statements) {
   return defineTool({
     name: "statements",
     description:
-      "One financial statement of a US-listed company from its SEC filings, newest period first, each value with the " +
-      "filing it comes from. Up to 3 periods per call; page with `after`. Every line can be referenced, such as " +
+      "One financial statement of a company, newest period first, each value with the filing it comes from: a " +
+      "US-listed company from its SEC filings, or an A-share company from its Eastmoney F10 periodic reports. A-share " +
+      "income statement and cash flow figures are cumulative from the start of the year to the period end (a 三季报 " +
+      "covers nine months; the annual report the full year), and balance sheet figures are as of the period end. " +
+      "Up to 3 periods per call; page with `after`. Every line can be referenced, such as " +
       `${referenceTo("e4", "periods[0].lines")}. For trailing twelve months, add the last four quarters with calc.`,
     kind: "data",
     parallelSafe: true,

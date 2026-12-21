@@ -440,7 +440,7 @@ export const PROFILE_FIELDS = [
   "avg_return_5y",
   "beta_3y",
 ] as const;
-type Profile = {
+export type Profile = {
   instrument?: Instrument | null;
   field_states?: FieldStates;
   dataset_status?: { complete?: boolean | null; complete_reason?: string | null } | null;

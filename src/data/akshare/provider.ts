@@ -1,9 +1,11 @@
 // Copyright 2026 Tauric Research
 // SPDX-License-Identifier: Apache-2.0
 /**
- * AKShare as a provider: A-share (Shanghai / Shenzhen / Beijing) quotes, daily price history and
- * instrument search. The data comes from the akshare-gateway service (public endpoints of Tencent
- * Finance, no token), addressed by AKSHARE_GATEWAY_URL; without one this provider is not added.
+ * AKShare as a provider: A-share (Shanghai / Shenzhen / Beijing) quotes, daily price history,
+ * news, financial statements, company profiles and instrument search. The data comes from the
+ * akshare-gateway service (public endpoints of Tencent Finance, CLS / Eastmoney / Wallstreetcn
+ * news and Eastmoney F10 financials, no token), addressed by AKSHARE_GATEWAY_URL; without one this
+ * provider is not added.
  *
  * The gateway serves only A-share instruments. Any other key is `unsupported`, so the chain passes
  * it to Yahoo as before. Prices are quoted as traded; daily bars are front-adjusted (qfq) by the
@@ -20,8 +22,10 @@ import type {
   DataProvider,
   Instrument,
   InstrumentMatch,
+  Profile,
   Quote,
   QuoteBatch,
+  Statement,
 } from "../capabilities.js";
 import { DataError } from "../errors.js";
 import { parseInstrument } from "../instrument-key.js";
@@ -69,6 +73,58 @@ export type AkshareGatewayArticle = {
   url?: string | null;
   publishedAt?: string | null;
   symbols?: string[];
+};
+
+export type AkshareGatewayStatementLine = {
+  key?: string;
+  label?: string;
+  value?: number | null;
+  unit?: string | null;
+  periodStart?: string | null;
+};
+
+export type AkshareGatewayStatementPeriod = {
+  periodEnd: string;
+  periodName?: string | null;
+  reportType?: string | null;
+  noticeDate?: string | null;
+  currency?: string | null;
+  orgType?: string | null;
+  lines?: AkshareGatewayStatementLine[];
+};
+
+export type AkshareGatewayProfile = {
+  symbol?: string;
+  name?: string | null;
+  sector?: string | null;
+  industry?: string | null;
+  subIndustry?: string | null;
+  country?: string | null;
+  financialCurrency?: string | null;
+  marketCap?: number | null;
+  marketCapBasis?: string | null;
+  marketCapPriceDate?: string | null;
+  enterpriseValue?: number | null;
+  peRatio?: number | null;
+  priceToBook?: number | null;
+  priceToSales?: number | null;
+  profitMargin?: number | null;
+  grossMargin?: number | null;
+  returnOnEquity?: number | null;
+  revenueGrowth?: number | null;
+  earningsGrowth?: number | null;
+  totalCash?: number | null;
+  totalDebt?: number | null;
+  debtToEquity?: number | null;
+  currentRatio?: number | null;
+  quickRatio?: number | null;
+  sharesOutstanding?: number | null;
+  floatShares?: number | null;
+  employees?: number | null;
+  website?: string | null;
+  description?: string | null;
+  reportPeriod?: string | null;
+  reportType?: string | null;
 };
 
 export type AkshareGatewaySearchRow = {
@@ -390,6 +446,129 @@ export function akshareProvider(options: {
     };
   };
 
+  const statement = async (
+    key: string,
+    query: {
+      statement: "income_statement" | "balance_sheet" | "cash_flow";
+      periodType: "quarterly" | "annual";
+      limit: number;
+      after?: string;
+    },
+    call?: Call,
+  ): Promise<Statement> => {
+    const symbol = akshareSymbol(key);
+    if (!symbol)
+      throw new DataError("unsupported", `AKShare statements cover A-share securities only, not ${key}`, {
+        source: NAME,
+      });
+    const params: Record<string, string> = {
+      symbol,
+      statement: query.statement,
+      period_type: query.periodType,
+      limit: String(query.limit),
+    };
+    if (query.after) params.after = query.after;
+    const body = await request<Envelope<AkshareGatewayStatementPeriod>>(
+      "/a/financials",
+      params,
+      call?.signal,
+    );
+    const rows = body.rows ?? [];
+    if (!rows.length)
+      throw new DataError(
+        "no_data",
+        `AKShare has no ${query.statement.replaceAll("_", " ")} for ${key} (funds and ETFs have none)`,
+        { source: NAME },
+      );
+    // The gateway's reports are Eastmoney F10 filings; each period is named by its report (一季报, 年报...).
+    const filer = `CN${symbol.slice(2)}`;
+    return {
+      instrument: instrumentOf(key, symbol, undefined),
+      periods: rows.map((period) => ({
+        period_end: period.periodEnd,
+        lines: (period.lines ?? []).map((line) => ({
+          line: line.label || line.key || "",
+          value: finiteOrNull(line.value),
+          unit: line.unit ?? null,
+          period_start: line.periodStart ?? null,
+          field_states: null,
+          sources: [
+            {
+              accession: `EM-F10-${period.periodEnd}`,
+              form: period.reportType || "定期报告",
+              accepted_at: period.noticeDate ?? null,
+              cik: filer,
+              predecessor: false,
+            },
+          ],
+        })),
+      })),
+      succession: { registrants: [{ cik: filer, complete: true }], stop: null },
+      next_cursor: body.nextCursor ?? null,
+    };
+  };
+
+  const profile = async (key: string, call?: Call): Promise<Profile> => {
+    const symbol = akshareSymbol(key);
+    if (!symbol)
+      throw new DataError("unsupported", `AKShare profiles cover A-share securities only, not ${key}`, {
+        source: NAME,
+      });
+    const body = await request<Envelope<AkshareGatewayProfile>>("/a/profile", { symbol }, call?.signal);
+    const row = body.rows?.[0];
+    if (!row)
+      throw new DataError("no_data", `AKShare has no company profile for ${key} (funds and ETFs have none)`, {
+        source: NAME,
+      });
+    const ex = exchangeOf(symbol);
+    const industry = row.industry ?? null;
+    const parts = industry
+      ? industry
+          .split("-")
+          .map((part) => part.trim())
+          .filter(Boolean)
+      : [];
+    return {
+      instrument: {
+        key,
+        name: row.name ?? null,
+        currency: row.financialCurrency ?? "CNY",
+        venue: VENUE[ex] ?? null,
+        listing: { state: "listed" },
+        classification: { instrument_type: "stock" },
+      },
+      field_states: null,
+      dataset_status: { complete: true, complete_reason: null },
+      sector: row.sector ?? null,
+      industry_group: parts.length > 1 ? (parts[1] ?? null) : null,
+      industry: parts.length > 1 ? parts.slice(1).join("-") : industry,
+      sub_industry: row.subIndustry ?? (parts.length > 1 ? (parts[parts.length - 1] ?? null) : null),
+      country: row.country ?? null,
+      financial_currency: row.financialCurrency ?? "CNY",
+      market_cap: finiteOrNull(row.marketCap),
+      market_cap_basis: row.marketCapBasis ?? null,
+      market_cap_price_date: row.marketCapPriceDate ?? null,
+      enterprise_value: finiteOrNull(row.enterpriseValue),
+      pe_ratio: finiteOrNull(row.peRatio),
+      price_to_book: finiteOrNull(row.priceToBook),
+      price_to_sales: finiteOrNull(row.priceToSales),
+      profit_margin: finiteOrNull(row.profitMargin),
+      return_on_equity: finiteOrNull(row.returnOnEquity),
+      revenue_growth: finiteOrNull(row.revenueGrowth),
+      earnings_growth: finiteOrNull(row.earningsGrowth),
+      total_cash: finiteOrNull(row.totalCash),
+      total_debt: finiteOrNull(row.totalDebt),
+      debt_to_equity: finiteOrNull(row.debtToEquity),
+      current_ratio: finiteOrNull(row.currentRatio),
+      quick_ratio: finiteOrNull(row.quickRatio),
+      shares_outstanding: finiteOrNull(row.sharesOutstanding),
+      float_shares: finiteOrNull(row.floatShares),
+      employees: finiteOrNull(row.employees),
+      website: row.website ?? null,
+      description: row.description ?? null,
+    };
+  };
+
   return {
     name: NAME,
     capabilities: {
@@ -458,6 +637,12 @@ export function akshareProvider(options: {
         articles,
         article,
       },
+      statements: {
+        statement,
+      },
+      profiles: {
+        profile,
+      },
       instruments: {
         search: async (query: string, kind: string | undefined, call?: Call): Promise<InstrumentMatch[]> => {
           if (kind !== undefined && kind !== "security") {
@@ -477,7 +662,10 @@ export function akshareProvider(options: {
               name: row.name ?? null,
               type: row.type ?? "stock",
               listing_state: "listed",
-              serves: ["quotes", "priceHistory", "news"],
+              serves:
+                (row.type ?? "stock") === "stock"
+                  ? ["quotes", "priceHistory", "news", "statements", "profiles"]
+                  : ["quotes", "priceHistory", "news"],
             };
           });
         },

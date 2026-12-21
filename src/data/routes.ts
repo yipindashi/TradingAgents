@@ -12,12 +12,12 @@ export type ProviderName = "tauric" | "akshare" | "yahoo" | "polymarket";
 export const ROUTES: { readonly [Name in Capability]: readonly ProviderName[] } = {
   quotes: ["tauric", "akshare", "yahoo"],
   priceHistory: ["tauric", "akshare", "yahoo"],
-  statements: ["tauric"],
+  statements: ["tauric", "akshare"],
   filings: ["tauric"],
   // The free multi-source news feed (CLS / Eastmoney / Wallstreetcn) comes first; Tauric's annotated
   // news stays behind it for requests the free feed cannot narrow (topic, event type, tone, impact).
   news: ["akshare", "tauric"],
-  profiles: ["tauric"],
+  profiles: ["tauric", "akshare"],
   ownership: ["tauric"],
   corporateActions: ["tauric"],
   technicals: ["tauric"],
