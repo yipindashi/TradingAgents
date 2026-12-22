@@ -368,7 +368,7 @@ export function tauricSessions(apiKey: string, fetchImpl?: typeof globalThis.fet
         for (const one of listed.data) {
           found.push({
             id: one.id,
-            created: one.created,
+            created: one.created_at,
             updated: new Date(one.last_append_at ?? one.updated_at),
             size: one.size,
             // Any client of the account may write it: shown only as printable text.
