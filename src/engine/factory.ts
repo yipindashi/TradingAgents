@@ -213,7 +213,7 @@ export function createEngine(settings: EngineSettings): Engine {
     ...(settings.contextWindow ? { contextWindow: settings.contextWindow } : {}),
     ...(modelLimits.input ? { inputLimit: modelLimits.input } : {}),
   };
-  // An agent is offered only when every data tool it names has a source here (a pattern, at least one).
+  // A tool is usable when a source here serves its capability.
   const available = tools
     .map((tool) => tool.name)
     .filter((name) => {
@@ -221,11 +221,21 @@ export function createEngine(settings: EngineSettings): Engine {
       return capability === undefined || served.has(capability);
     });
   const catalog = settings.catalog ?? builtinCatalog();
+  // A built-in agent stays on the team when only some of its tools have a source here: it works
+  // with the tools it has and is told which of its usual ones are missing. An agent of the user's
+  // still needs every tool it names.
   const agents = catalog.agents.flatMap((spec) => {
     const matched = matchTools(spec.tools, available);
-    return matched.missing.length
-      ? []
-      : [{ ...spec, tools: matched.tools, prompt: withSkills(spec, catalog.skills) }];
+    const builtIn = spec.source === BUILT_IN;
+    if (matched.missing.length && (!builtIn || matched.tools.length === 0)) return [];
+    const prompt = matched.missing.length
+      ? [
+          spec.prompt,
+          `Some of your usual tools are not available in this setup: ${matched.missing.join(", ")}. ` +
+            "Work with the tools you have, and say plainly when something you would need cannot be fetched.",
+        ].join("\n\n")
+      : spec.prompt;
+    return [{ ...spec, tools: matched.tools, prompt: withSkills({ ...spec, prompt }, catalog.skills) }];
   });
   const skills = offeredSkills(agents, catalog.skills);
   return new Engine({
@@ -358,7 +368,7 @@ export function tauricSessions(apiKey: string, fetchImpl?: typeof globalThis.fet
         for (const one of listed.data) {
           found.push({
             id: one.id,
-            created: one.created_at,
+            created: one.created,
             updated: new Date(one.last_append_at ?? one.updated_at),
             size: one.size,
             // Any client of the account may write it: shown only as printable text.
