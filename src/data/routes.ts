@@ -18,9 +18,11 @@ export const ROUTES: { readonly [Name in Capability]: readonly ProviderName[] } 
   // news stays behind it for requests the free feed cannot narrow (topic, event type, tone, impact).
   news: ["akshare", "tauric"],
   profiles: ["tauric", "akshare"],
-  ownership: ["tauric"],
-  corporateActions: ["tauric"],
-  technicals: ["tauric"],
+  // A-share shareholder announcements and top circulating holders, dividends/splits and daily-bar
+  // technical indicators come from the free AKShare gateway first; Tauric stays behind it for US listings.
+  ownership: ["akshare", "tauric"],
+  corporateActions: ["akshare", "tauric"],
+  technicals: ["akshare", "tauric"],
   macroSeries: ["tauric"],
   instruments: ["tauric", "akshare"],
   syntheses: ["tauric"],

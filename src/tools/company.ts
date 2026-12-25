@@ -269,11 +269,13 @@ export function ownershipTool(ownership: Ownership) {
   return defineTool({
     name: "ownership",
     description:
-      "Who trades and holds a US-listed company's shares. view insider (the default): trades by its officers, " +
-      "directors and large holders from SEC Form 4 filings, newest first: date, code (P purchase, S sale, A award, " +
-      "M exercise, F tax withholding), shares, price, holding after, and who. view institutional: institutional " +
-      "managers' 13F holdings for one quarter (the latest complete one by default), largest first, each manager's " +
-      "report as filed.",
+      "Who trades and holds a US-listed or A-share company's shares. view insider (the default): trades by its " +
+      "officers, directors and large holders, newest first: date, code (P purchase, S sale, A award, M exercise, " +
+      "F tax withholding), shares, price, holding after, and who. For US listings these come from SEC Form 4 " +
+      "filings; for A-shares, shareholder and officer increases/decreases from Eastmoney announcements. " +
+      "view institutional: institutional managers' 13F holdings for one quarter (the latest complete one by " +
+      "default), largest first, each manager's report as filed; for A-shares, the top 10 circulating " +
+      "shareholders of a report period.",
     kind: "data",
     parallelSafe: true,
     input: z.object({

@@ -2,15 +2,16 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
  * AKShare as a provider: A-share (Shanghai / Shenzhen / Beijing) quotes, daily price history,
- * news, financial statements, company profiles and instrument search. The data comes from the
- * akshare-gateway service (public endpoints of Tencent Finance, CLS / Eastmoney / Wallstreetcn
- * news and Eastmoney F10 financials, no token), addressed by AKSHARE_GATEWAY_URL; without one this
- * provider is not added.
+ * news, financial statements, company profiles, technical indicators, dividend/split history,
+ * shareholder transactions and top circulating holders, and instrument search. The data comes from
+ * the akshare-gateway service (public endpoints of Tencent Finance, CLS / Eastmoney / Wallstreetcn
+ * news, Eastmoney F10 financials, dividends and shareholders; no token), addressed by
+ * AKSHARE_GATEWAY_URL; without one this provider is not added.
  *
  * The gateway serves only A-share instruments. Any other key is `unsupported`, so the chain passes
- * it to Yahoo as before. Prices are quoted as traded; daily bars are front-adjusted (qfq) by the
- * source, so `price_basis` is split_dividend_adjusted. The session under way is not a daily bar yet:
- * bars on the current day are left out until the market closes (15:00 Asia/Shanghai).
+ * it to Yahoo or Tauric as before. Prices are quoted as traded; daily bars are front-adjusted (qfq)
+ * by the source, so `price_basis` is split_dividend_adjusted. The session under way is not a daily
+ * bar yet: bars on the current day are left out until the market closes (15:00 Asia/Shanghai).
  */
 
 import { addDays, errorText } from "../../contracts/index.js";
@@ -20,12 +21,14 @@ import type {
   DailyBar,
   DailyBars,
   DataProvider,
+  INDICATORS,
   Instrument,
   InstrumentMatch,
   Profile,
   Quote,
   QuoteBatch,
   Statement,
+  TechnicalsAnswer,
 } from "../capabilities.js";
 import { DataError } from "../errors.js";
 import { parseInstrument } from "../instrument-key.js";
@@ -154,6 +157,89 @@ type Envelope<T> = {
   error?: string;
   earlierEnd?: string | null;
   nextCursor?: string | null;
+};
+
+export type AkshareGatewayAction = {
+  ex_date: string;
+  action_type: string;
+  value?: number | null;
+  unit?: string | null;
+  revised?: boolean | null;
+};
+
+export type AkshareGatewayActionsEnvelope = Envelope<AkshareGatewayAction> & {
+  through?: string | null;
+  stale?: boolean | null;
+};
+
+export type AkshareGatewayTechnicals = Partial<Record<(typeof INDICATORS)[number], number | null>> & {
+  through?: string | null;
+  last_value?: { value?: number | null; date?: string | null } | null;
+  window?: {
+    bars?: number | null;
+    missing?: { date: string; reason?: string | null }[] | null;
+    settled_through?: string | null;
+  } | null;
+  price_basis?: string | null;
+  volume_available?: boolean | null;
+  field_states?: Record<string, { reason?: string | null; retry?: string | null } | undefined> | null;
+  price_vs_sma50?: string | null;
+  price_vs_sma200?: string | null;
+  sma50_vs_sma200?: string | null;
+};
+
+export type AkshareGatewayInsiderRow = {
+  accession: string;
+  transaction_date?: string | null;
+  code?: string | null;
+  shares?: number | null;
+  security_title?: string | null;
+  derivative?: boolean | null;
+  price?: number | null;
+  acquired_disposed?: string | null;
+  owned_following?: number | null;
+};
+
+export type AkshareGatewayFiling = {
+  accession: string;
+  form?: string | null;
+  accepted_at?: string | null;
+  owners?: {
+    name?: string | null;
+    officer_title?: string | null;
+    is_director?: boolean | null;
+    is_ten_percent_owner?: boolean | null;
+  }[];
+};
+
+export type AkshareGatewayTransactionsEnvelope = Envelope<AkshareGatewayInsiderRow> & {
+  filings?: AkshareGatewayFiling[];
+  coverage?: {
+    from?: string | null;
+    through?: string | null;
+    complete?: boolean | null;
+    complete_reason?: string | null;
+  } | null;
+};
+
+export type AkshareGatewayHolderRow = {
+  manager: string;
+  filed?: string | null;
+  form?: string | null;
+  value?: number | null;
+  value_unit?: string | null;
+  shares?: number | null;
+  shares_type?: string | null;
+  put_call?: string | null;
+  discretion?: string | null;
+  accession: string;
+};
+
+export type AkshareGatewayHoldersEnvelope = Envelope<AkshareGatewayHolderRow> & {
+  quarter?: string | null;
+  complete?: boolean | null;
+  quarters?: string[];
+  caveats?: string[];
 };
 
 /** Venue names by exchange prefix; the key's own spelling keeps the exchange. */
@@ -508,6 +594,175 @@ export function akshareProvider(options: {
     };
   };
 
+  const technicals = async (key: string, call?: Call): Promise<TechnicalsAnswer> => {
+    const symbol = akshareSymbol(key);
+    if (!symbol)
+      throw new DataError("unsupported", `AKShare technicals cover A-share securities only, not ${key}`, {
+        source: NAME,
+      });
+    const body = await request<Envelope<AkshareGatewayTechnicals>>("/a/technicals", { symbol }, call?.signal);
+    const row = body.rows?.[0];
+    if (!row || typeof row.through !== "string")
+      throw new DataError(
+        "no_data",
+        `AKShare has no technical indicators for ${key} yet (not enough daily bars)`,
+        {
+          source: NAME,
+        },
+      );
+    return {
+      instrument: instrumentOf(key, symbol, undefined),
+      through: row.through ?? null,
+      last_value: row.last_value ?? null,
+      window: {
+        bars: row.window?.bars ?? null,
+        missing: row.window?.missing ?? [],
+        settled_through: row.window?.settled_through ?? null,
+      },
+      price_basis: row.price_basis ?? null,
+      volume_available: row.volume_available ?? null,
+      field_states: row.field_states ?? null,
+      price_vs_sma50: row.price_vs_sma50 ?? null,
+      price_vs_sma200: row.price_vs_sma200 ?? null,
+      sma50_vs_sma200: row.sma50_vs_sma200 ?? null,
+      rsi: finiteOrNull(row.rsi),
+      macd: finiteOrNull(row.macd),
+      macd_signal: finiteOrNull(row.macd_signal),
+      macd_histogram: finiteOrNull(row.macd_histogram),
+      sma_50: finiteOrNull(row.sma_50),
+      sma_200: finiteOrNull(row.sma_200),
+      ema_10: finiteOrNull(row.ema_10),
+      ema_50: finiteOrNull(row.ema_50),
+      bb_upper: finiteOrNull(row.bb_upper),
+      bb_middle: finiteOrNull(row.bb_middle),
+      bb_lower: finiteOrNull(row.bb_lower),
+      atr: finiteOrNull(row.atr),
+      atr_5: finiteOrNull(row.atr_5),
+      stochastic_k: finiteOrNull(row.stochastic_k),
+      stochastic_d: finiteOrNull(row.stochastic_d),
+      cci: finiteOrNull(row.cci),
+      adx: finiteOrNull(row.adx),
+      z_score_75: finiteOrNull(row.z_score_75),
+      roc: finiteOrNull(row.roc),
+      mfi: finiteOrNull(row.mfi),
+      vwma: finiteOrNull(row.vwma),
+      pvo: finiteOrNull(row.pvo),
+    };
+  };
+
+  const corporateActions = async (key: string, call?: Call) => {
+    const symbol = akshareSymbol(key);
+    if (!symbol)
+      throw new DataError(
+        "unsupported",
+        `AKShare corporate actions cover A-share securities only, not ${key}`,
+        {
+          source: NAME,
+        },
+      );
+    const body = await request<AkshareGatewayActionsEnvelope>(
+      "/a/corporate-actions",
+      { symbol },
+      call?.signal,
+    );
+    return {
+      instrument: instrumentOf(key, symbol, undefined),
+      actions: (body.rows ?? [])
+        .map((row) => ({
+          ex_date: row.ex_date,
+          action_type: row.action_type,
+          value: finiteOrNull(row.value),
+          unit: row.unit ?? null,
+          revised: row.revised === true,
+        }))
+        .sort((a, b) => b.ex_date.localeCompare(a.ex_date)),
+      through: body.through ?? null,
+      stale: body.stale ?? null,
+    };
+  };
+
+  const insiderTransactions = async (
+    key: string,
+    query: { limit: number; start?: string; end?: string; codes?: string[]; after?: string },
+    call?: Call,
+  ) => {
+    const symbol = akshareSymbol(key);
+    if (!symbol)
+      throw new DataError("unsupported", `AKShare ownership covers A-share securities only, not ${key}`, {
+        source: NAME,
+      });
+    const params: Record<string, string> = { symbol, limit: String(query.limit) };
+    if (query.start) params.start = query.start;
+    if (query.end) params.end = query.end;
+    if (query.codes?.length) params.codes = query.codes.join(",");
+    if (query.after) params.after = query.after;
+    const body = await request<AkshareGatewayTransactionsEnvelope>(
+      "/a/ownership/transactions",
+      params,
+      call?.signal,
+    );
+    const filings = body.filings ?? [];
+    const ordered = (body.rows ?? []).map((row) => ({
+      accession: row.accession,
+      transaction_date: row.transaction_date ?? null,
+      code: row.code ?? null,
+      shares: finiteOrNull(row.shares),
+      security_title: row.security_title ?? null,
+      derivative: row.derivative === true,
+      price: finiteOrNull(row.price),
+      acquired_disposed: row.acquired_disposed ?? null,
+      owned_following: finiteOrNull(row.owned_following),
+    }));
+    return {
+      instrument: instrumentOf(key, symbol, undefined),
+      filings: filings.map((filing) => ({
+        accession: filing.accession,
+        form: filing.form ?? null,
+        accepted_at: filing.accepted_at ?? null,
+        owners: filing.owners ?? [],
+      })),
+      coverage: body.coverage ?? null,
+      data: ordered,
+      next_cursor: body.nextCursor ?? null,
+    };
+  };
+
+  const holders = async (
+    key: string,
+    query: { limit: number; quarter?: string; after?: string },
+    call?: Call,
+  ) => {
+    const symbol = akshareSymbol(key);
+    if (!symbol)
+      throw new DataError("unsupported", `AKShare ownership covers A-share securities only, not ${key}`, {
+        source: NAME,
+      });
+    const params: Record<string, string> = { symbol, limit: String(query.limit) };
+    if (query.quarter) params.quarter = query.quarter;
+    if (query.after) params.after = query.after;
+    const body = await request<AkshareGatewayHoldersEnvelope>("/a/ownership/holders", params, call?.signal);
+    return {
+      instrument: instrumentOf(key, symbol, undefined),
+      quarter: body.quarter ?? null,
+      complete: body.complete ?? null,
+      quarters: body.quarters ?? [],
+      caveats: body.caveats ?? [],
+      holders: (body.rows ?? []).map((row) => ({
+        manager: row.manager,
+        filed: row.filed ?? null,
+        form: row.form ?? null,
+        value: finiteOrNull(row.value),
+        value_unit: row.value_unit ?? null,
+        shares: finiteOrNull(row.shares),
+        shares_type: row.shares_type ?? null,
+        put_call: row.put_call ?? null,
+        discretion: row.discretion ?? null,
+        accession: row.accession,
+      })),
+      next_cursor: body.nextCursor ?? null,
+    };
+  };
+
   const profile = async (key: string, call?: Call): Promise<Profile> => {
     const symbol = akshareSymbol(key);
     if (!symbol)
@@ -643,6 +898,16 @@ export function akshareProvider(options: {
       profiles: {
         profile,
       },
+      technicals: {
+        latest: technicals,
+      },
+      corporateActions: {
+        list: corporateActions,
+      },
+      ownership: {
+        transactions: insiderTransactions,
+        holders,
+      },
       instruments: {
         search: async (query: string, kind: string | undefined, call?: Call): Promise<InstrumentMatch[]> => {
           if (kind !== undefined && kind !== "security") {
@@ -664,8 +929,17 @@ export function akshareProvider(options: {
               listing_state: "listed",
               serves:
                 (row.type ?? "stock") === "stock"
-                  ? ["quotes", "priceHistory", "news", "statements", "profiles"]
-                  : ["quotes", "priceHistory", "news"],
+                  ? [
+                      "quotes",
+                      "priceHistory",
+                      "news",
+                      "statements",
+                      "profiles",
+                      "technicals",
+                      "corporateActions",
+                      "ownership",
+                    ]
+                  : ["quotes", "priceHistory", "news", "technicals"],
             };
           });
         },
