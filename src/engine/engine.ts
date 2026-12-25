@@ -30,7 +30,7 @@ import {
   type ToolSpec,
   type Usage,
 } from "../contracts/index.js";
-import { CALLS, CONTEXT, DEFAULT_LIMITS, type Limits, questionReserve } from "../contracts/limits.js";
+import { CALLS, CONTEXT, DEFAULT_LIMITS, type Limits, MODEL, questionReserve } from "../contracts/limits.js";
 import { withinTurn } from "../data/request-scope.js";
 import { citationsOf, type EvidenceRecord, EvidenceStore } from "../tools/evidence-store.js";
 import { type Tool, ToolRegistry } from "../tools/index.js";
@@ -282,53 +282,94 @@ export class Engine {
 
     // The main agent reads the turn's dates from its context rather than working out weekdays itself.
     const calendar = calendarContext(this.options.now?.() ?? new Date());
-    const runtime = new TurnRuntime({
-      session: this.session,
-      turn,
-      main: run,
-      client,
-      data: registry.list(),
-      core: this.options.core ?? [],
-      evidence: this.evidence,
-      agents: this.options.agents ?? [],
-      skills: this.options.skills ?? [],
-      calendar,
-      emit: emitFor,
-      limits,
-      spentTokens: () => usage.inputTokens + usage.outputTokens,
-      clock: this.options.now ?? (() => new Date()),
-      ...(this.options.asks ? { asks: true } : {}),
-      ...(questionEnds !== undefined ? { questionEnds } : {}),
-      model: {
-        ...(main.contextWindow ? { contextWindow: main.contextWindow } : {}),
-        ...(main.inputLimit ? { inputLimit: main.inputLimit } : {}),
-        ...(main.sampling ? { sampling: main.sampling } : {}),
-        ...(main.hurriedSampling ? { hurriedSampling: main.hurriedSampling } : {}),
-      },
-    });
+    let runtime: TurnRuntime | undefined;
     const memory = this.options.memory?.turnTools({
       session: this.session,
       turn,
       emit: emitAside,
     });
-    const tools = [...runtime.tools(), ...(memory?.tools ?? [])];
     const data = new Set(registry.list().map((tool) => tool.name));
-    // The main agent's context: its prompt, the skills it may load, the user's saved notes and the turn's dates.
-    const specWith = (notes: string) => ({
-      ...main,
-      system: [
-        main.system,
-        this.options.asks ? ASKING : NO_ONE_TO_ASK,
-        runtime.agentList(),
-        runtime.skillList(),
-        notes,
+    const modelSpec = {
+      ...(main.contextWindow ? { contextWindow: main.contextWindow } : {}),
+      ...(main.inputLimit ? { inputLimit: main.inputLimit } : {}),
+      ...(main.sampling ? { sampling: main.sampling } : {}),
+      ...(main.hurriedSampling ? { hurriedSampling: main.hurriedSampling } : {}),
+    };
+    type Team = { agents: readonly AgentFile[]; skills: readonly Skill[] };
+    // The main agent's request with `team`: its prompt, the agents and skills it may use, the user's
+    // saved notes and the turn's dates, and the tools the runtime adds for them.
+    const withTeam = (team: Team, notes: string) => {
+      const turnRuntime = new TurnRuntime({
+        session: this.session,
+        turn,
+        main: run,
+        client,
+        data: registry.list(),
+        core: this.options.core ?? [],
+        evidence: this.evidence,
+        agents: team.agents,
+        skills: team.skills,
         calendar,
-        modeGuidance(mode),
-      ]
-        .filter(Boolean)
-        .join("\n\n"),
-      tools: [...main.tools, ...tools.map((tool) => tool.name).filter((name) => !data.has(name))],
-    });
+        emit: emitFor,
+        limits,
+        spentTokens: () => usage.inputTokens + usage.outputTokens,
+        clock: this.options.now ?? (() => new Date()),
+        ...(this.options.asks ? { asks: true } : {}),
+        ...(questionEnds !== undefined ? { questionEnds } : {}),
+        model: modelSpec,
+      });
+      const tools = [...turnRuntime.tools(), ...(memory?.tools ?? [])];
+      return {
+        runtime: turnRuntime,
+        tools,
+        system: [
+          main.system,
+          this.options.asks ? ASKING : NO_ONE_TO_ASK,
+          turnRuntime.agentList(),
+          turnRuntime.skillList(),
+          notes,
+          calendar,
+          modeGuidance(mode),
+        ]
+          .filter(Boolean)
+          .join("\n\n"),
+      };
+    };
+    // Whether the main agent's fixed overhead (prompt and tool specs) plus the question fits the
+    // window the same way the loop checks it before its first step. History is left out: the loop
+    // compacts or sets old results aside for it.
+    const fitsWindow = (turn: ReturnType<typeof withTeam>, question: string) => {
+      const window = main.contextWindow;
+      if (window === undefined) return true;
+      const output = Math.min(main.maxOutputTokens ?? MODEL.defaultOutputTokens, Math.floor(window / 4));
+      const bound = main.inputLimit !== undefined ? Math.min(window, main.inputLimit + output) : window;
+      const toolNames = [
+        ...main.tools,
+        ...turn.tools.map((tool) => tool.name).filter((name) => !data.has(name)),
+      ];
+      const specs = new ToolRegistry(turn.tools).specs(toolNames);
+      const chars =
+        turn.system.length +
+        JSON.stringify([{ role: "user", text: question }]).length +
+        JSON.stringify(specs).length;
+      return Math.ceil(chars / CONTEXT.charsPerToken) + output + CONTEXT.marginTokens <= bound;
+    };
+    // A context window too small for the agents and skills the setup offers loses them, the skills
+    // first and then the agents, rather than failing the question before its first step.
+    const fitTeam = (notes: string, question: string) => {
+      const agents = this.options.agents ?? [];
+      const skills = this.options.skills ?? [];
+      const full = withTeam({ agents, skills }, notes);
+      if (fitsWindow(full, question)) return { turn: full, notice: undefined };
+      const withoutSkills = withTeam({ agents, skills: [] }, notes);
+      if (fitsWindow(withoutSkills, question))
+        return { turn: withoutSkills, notice: "run.skillsTrimmed" as const };
+      const alone = withTeam({ agents: [], skills: [] }, notes);
+      if (agents.length || skills.length) {
+        if (fitsWindow(alone, question)) return { turn: alone, notice: "run.agentsTrimmed" as const };
+      }
+      return { turn: alone, notice: undefined };
+    };
     let before = this.history.length;
     // A summary replaces the history only if the turn that needed it finishes.
     const earlier = this.history;
@@ -370,8 +411,27 @@ export class Engine {
                   }
                 : {}),
             };
-            const mainSpec = { ...specWith(notes), caps: mainCaps };
-            const mainTools = new ToolRegistry(tools);
+            const fitted = fitTeam(notes, asked);
+            const { turn: chosen, notice } = fitted;
+            runtime = chosen.runtime;
+            if (notice) {
+              emitRun({
+                type: "notice",
+                level: "info",
+                code: NOTICE.contextTrimmed,
+                text: message(notice),
+              });
+            }
+            const mainSpec = {
+              ...main,
+              system: chosen.system,
+              tools: [
+                ...main.tools,
+                ...chosen.tools.map((tool) => tool.name).filter((name) => !data.has(name)),
+              ],
+              caps: mainCaps,
+            };
+            const mainTools = new ToolRegistry(chosen.tools);
             overhead = { system: mainSpec.system, tools: mainTools.specs(mainSpec.tools) };
             return runAgent(
               mainSpec,
@@ -403,9 +463,11 @@ export class Engine {
             // time limit when it has one.
             const toWall =
               questionEnds === undefined ? undefined : Math.max(0, Math.floor(questionEnds - Date.now()));
-            const runs = await runtime.close(
-              toWall === undefined ? undefined : Math.min(toWall, CALLS.subagentsStopMs),
-            );
+            const runs = runtime
+              ? await runtime.close(
+                  toWall === undefined ? undefined : Math.min(toWall, CALLS.subagentsStopMs),
+                )
+              : [];
             // Nothing still running records into a turn whose outcome is being written.
             this.evidence.closeTurn(turn);
             // A decision the main agent recorded is kept only with an answer (and, with a time limit, within it).

@@ -33,6 +33,7 @@ export const NOTICE = {
   answerEmpty: "answer_empty",
   capabilityUnavailable: "capability_unavailable",
   contextElided: "context_elided",
+  contextTrimmed: "context_trimmed",
   memoryFailed: "memory_failed",
   modelRetry: "model_retry",
 } as const;

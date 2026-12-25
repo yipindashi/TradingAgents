@@ -451,6 +451,10 @@ event odds from Polymarket; the rest is not available.
     "This question needs more context than the model has; ask a narrower one or start a new session.",
   "run.olderResultsSetAside": () =>
     "Older data results were set aside to keep within the model's context; it can fetch them again.",
+  "run.skillsTrimmed": () =>
+    "The model's context window is too small for the skills, so this session runs without them.",
+  "run.agentsTrimmed": () =>
+    "The model's context window is too small for specialist agents, so this session runs without them.",
   "run.declined": () => "The model declined to answer.",
   "run.stepError": () => "The model ended its step with an error.",
   "run.answerCut": () => "The answer was cut at the model's output limit.",
